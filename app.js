@@ -32,7 +32,7 @@
   function appliquerTheme() {
     var t = themeActif();
     document.documentElement.setAttribute('data-theme', t);
-    document.getElementById('theme-color').setAttribute('content', t === 'nuit' ? '#0E1024' : '#F3F4FB');
+    document.getElementById('theme-color').setAttribute('content', t === 'nuit' ? '#0E1024' : '#F6F3EF');
     document.getElementById('status-style').setAttribute('content', t === 'nuit' ? 'black-translucent' : 'default');
   }
   appliquerTheme();
