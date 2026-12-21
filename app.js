@@ -6,7 +6,7 @@
   var app = document.getElementById('app');
   var params = new URLSearchParams(location.search);
   // adresse du relais Cloudflare qui interroge Claude (vide = bouton caché)
-  var RELAIS = '';
+  var RELAIS = 'https://epopee-relais.melanie-e97.workers.dev/';
   var decalage = parseInt(params.get('decalage') || '0', 10) || 0; // pour tester : ?decalage=3
 
   // ---------- état ----------
