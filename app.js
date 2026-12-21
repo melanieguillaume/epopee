@@ -5,6 +5,8 @@
   var INTERVALLES = [2, 4, 7, 21, 60]; // jours avant le prochain rappel, selon la boîte
   var app = document.getElementById('app');
   var params = new URLSearchParams(location.search);
+  // adresse du relais Cloudflare qui interroge Claude (vide = bouton caché)
+  var RELAIS = '';
   var decalage = parseInt(params.get('decalage') || '0', 10) || 0; // pour tester : ?decalage=3
 
   // ---------- état ----------
@@ -80,6 +82,10 @@
     ticket: '<path d="M22 40h76v12a8 8 0 0 0 0 16v12H22V68a8 8 0 0 0 0-16z"/><path d="M42 50v20M54 60h30"/>',
     balance: '<path d="M60 24v64M40 88h40M26 40h68"/><path d="M26 40l-12 24h24zM94 40l-12 24h24z"/>'
   };
+  function askBtn(passage) {
+    if (!RELAIS) return '';
+    return '<button type="button" class="ask" data-ask="' + esc(passage) + '"><span aria-hidden="true">?</span>J\'ai une question</button>';
+  }
   function visuel(key) {
     return '<svg aria-hidden="true" width="120" height="110" viewBox="0 0 120 110" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">' + (V[key] || V.bulle) + '</svg>';
   }
@@ -184,7 +190,7 @@
     var thumb = 'https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg';
     var cols = [['var(--c1)', 'var(--c1b)'], ['var(--c2)', 'var(--c2b)'], ['var(--c3)', 'var(--c3b)']];
     var cartes = J.cartes.map(function (c, i) {
-      return '<article class="kcard" style="background:' + cols[i][0] + '"><div class="vis" style="background:' + cols[i][1] + '">' + visuel(c.visuel) + '</div><div class="txt"><span class="h-display" style="font-size:15px">' + (i + 1) + ' / 3</span><h3>' + esc(c.titre) + '</h3><p>' + esc(c.texte) + '</p></div></article>';
+      return '<article class="kcard" style="background:' + cols[i][0] + '"><div class="vis" style="background:' + cols[i][1] + '">' + visuel(c.visuel) + '</div><div class="txt"><span class="h-display" style="font-size:15px">' + (i + 1) + ' / 3</span><h3>' + esc(c.titre) + '</h3><p>' + esc(c.texte) + '</p>' + askBtn(c.titre + ' : ' + c.texte) + '</div></article>';
     }).join('');
     var frise = J.frise.map(function (f) { return '<li><span class="pt"></span><div><b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join('');
     var total = Math.max(v.duree || v.fin, 1);
@@ -192,17 +198,18 @@
       '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour">' + ICO.back + '</button><div class="progress"><i style="width:15%"></i></div><span class="h-display" style="font-size:15px">Épisode ' + (d + 1) + '</span></div>' +
       '<header style="display:flex;flex-direction:column;gap:6px"><h1 class="h-display" style="font-size:30px;line-height:1.05;margin:0">' + esc(J.titre) + '</h1><p class="muted" style="margin:0;font-size:15px;line-height:1.45">' + esc(J.accroche) + '</p></header>' +
       (J.photo ? '<figure class="portrait"><div class="ph"><img src="' + esc(J.photo.src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div><figcaption><span>' + esc(J.photo.legende) + '</span><small>Photo : ' + esc(J.photo.credit) + '</small></figcaption></figure>' : '') +
-      (J.contexte ? '<section class="comprendre"><span class="lab">Pour comprendre</span><ul>' + J.contexte.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></section>' : '') +
+      (J.contexte ? '<section class="comprendre"><span class="lab">Pour comprendre</span><ul>' + J.contexte.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' + askBtn('Pour comprendre :\n' + J.contexte.join('\n')) + '</section>' : '') +
       '<section style="display:flex;flex-direction:column;gap:12px"><h2 class="h-display section-title">En images</h2>' + (v.avant ? '<p class="avant">' + esc(v.avant) + '</p>' : '') +
       '<div class="video"><div class="frame" id="frame"><img src="' + thumb + '" alt=""><button type="button" class="play" id="play" aria-label="Lire l\'extrait de ' + fmt(v.fin - v.debut) + '">' + ICO.play + '</button></div>' +
       '<div class="meta"><div class="bar"><i style="left:' + (v.debut / total * 100) + '%;width:' + Math.max(4, (v.fin - v.debut) / total * 100) + '%"></i></div><div class="row between"><span>' + esc(v.chaine) + '</span><span>' + (v.debut === 0 && v.fin >= (v.duree || v.fin) ? 'Durée <b style="color:#fff">' + fmt(v.fin) + '</b>' : 'On regarde juste <b style="color:#fff">' + fmt(v.debut) + ' → ' + fmt(v.fin) + '</b>') + '</span></div></div></div></section>' +
-      '<section class="story"><h2 class="h-display section-title" style="margin-bottom:12px">Chez les Morales</h2>' + J.histoire.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '<div class="fam">' + esc(S.famille) + '</div></section>' +
+      '<section class="story"><h2 class="h-display section-title" style="margin-bottom:12px">Chez les Morales</h2>' + J.histoire.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '<div class="fam">' + esc(S.famille) + '</div>' + askBtn('Chez les Morales :\n' + J.histoire.join('\n')) + '</section>' +
       '<section style="display:flex;flex-direction:column;gap:14px"><div class="row between" style="align-items:baseline"><h2 class="h-display section-title">Les 3 cartes</h2><span class="muted" style="font-size:13px">Glisse pour la suite</span></div><div class="cards" id="cards">' + cartes + '</div><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div></section>' +
       '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">La frise</h2><ol class="frise">' + frise + '</ol></section>' +
-      '<section class="retenir"><span class="lab">À retenir</span><p>' + esc(J.retenir) + '</p></section>' +
+      '<section class="retenir"><span class="lab">À retenir</span><p>' + esc(J.retenir) + '</p>' + askBtn('À retenir : ' + J.retenir) + '</section>' +
       (J.plus ? '<p class="muted" style="margin:0;font-size:14px">' + esc(J.plus) + '</p>' : '') +
       '<div class="spacer"></div><button type="button" class="pill-cta alt" id="finir">' + (jourFait(d) ? 'Retour à l\'accueil' : 'J\'ai fini l\'histoire') + '<span class="dot">' + ICO.arrow + '</span></button>';
     app.querySelector('[data-back]').addEventListener('click', function () { go('accueil', { jour: d }); });
+    app.querySelectorAll('[data-ask]').forEach(function (b) { b.addEventListener('click', function () { ouvrirQuestion(J.titre, b.getAttribute('data-ask')); }); });
     app.querySelector('#play').addEventListener('click', function () {
       var f = document.getElementById('frame');
       var src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.id) + '?start=' + v.debut + '&end=' + v.fin + '&autoplay=1&playsinline=1&rel=0&modestbranding=1';
@@ -298,6 +305,39 @@
         : '<button type="button" class="pill-cta alt" id="home">Retour à l\'accueil<span class="dot">' + ICO.arrow + '</span></button>');
     app.querySelector('#home').addEventListener('click', function () { go('accueil'); });
     var ne = app.querySelector('#next-ep'); if (ne) ne.addEventListener('click', function () { go('lecon', { jour: suivant }); });
+  }
+
+  function ouvrirQuestion(episode, passage) {
+    var echanges = [];
+    var bg = document.createElement('div');
+    bg.className = 'sheet-bg';
+    bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="J\'ai une question"><div class="row between"><h2 class="h-display" style="font-size:22px">J\'ai une question</h2><button type="button" class="icon-btn" data-close aria-label="Fermer">✕</button></div>' +
+      '<div class="qa" id="qa"><div class="ctx">' + esc(passage) + '</div></div>' +
+      '<div class="ask-row"><textarea id="q" rows="1" placeholder="Pose ta question sur ce passage…" maxlength="600"></textarea><button type="button" id="send" aria-label="Envoyer">' + ICO.arrow + '</button></div></div>';
+    document.body.appendChild(bg);
+    var qa = bg.querySelector('#qa'), ta = bg.querySelector('#q'), send = bg.querySelector('#send');
+    setTimeout(function () { ta.focus(); }, 50);
+    function bulle(cls, txt) { var el = document.createElement('div'); el.className = cls; el.textContent = txt; qa.appendChild(el); qa.scrollTop = qa.scrollHeight; return el; }
+    function envoyer() {
+      var q = ta.value.trim();
+      if (!q || send.disabled) return;
+      ta.value = ''; send.disabled = true;
+      bulle('moi', q);
+      var att = bulle('lui', 'Je réfléchis…');
+      fetch(RELAIS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episode: episode, passage: passage, echanges: echanges, question: q }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.texte) { att.textContent = d.texte; echanges.push({ role: 'user', texte: q }, { role: 'assistant', texte: d.texte }); }
+          else { att.textContent = d.erreur || 'Oups, pas de réponse. Réessaie.'; att.classList.add('err'); }
+        })
+        .catch(function () { att.textContent = 'Pas de connexion, réessaie dans un instant.'; att.classList.add('err'); })
+        .then(function () { send.disabled = false; qa.scrollTop = qa.scrollHeight; });
+    }
+    send.addEventListener('click', envoyer);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
+    function fermer() { bg.remove(); }
+    bg.querySelector('[data-close]').addEventListener('click', fermer);
+    bg.addEventListener('click', function (e) { if (e.target === bg) fermer(); });
   }
 
   function ouvrirReglages() {

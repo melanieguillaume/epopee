@@ -155,6 +155,19 @@ a{color:inherit}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:999px;background:var(--card)}
 .seg button{height:44px;border:0;border-radius:999px;background:none;font-weight:600}
 .seg button.on{background:var(--ink);color:var(--bg)}
+.ask{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;background:var(--card);color:var(--ink);box-shadow:0 0 0 1.5px var(--line) inset}
+.comprendre .ask,.story .ask{background:var(--bg)}
+.kcard .ask{background:rgba(255,255,255,.55);box-shadow:none;color:var(--cink);margin-top:4px}
+.retenir .ask{background:rgba(255,255,255,.14);box-shadow:none;color:inherit}
+.qa{max-height:min(60vh,520px);overflow:auto;display:flex;flex-direction:column;gap:10px}
+.qa .ctx{flex-shrink:0;font-size:12.5px;color:var(--muted);line-height:1.4;padding:10px 12px;max-height:calc(4.2em + 20px);border-radius:14px;background:var(--soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.qa .moi{align-self:flex-end;max-width:85%;background:var(--hero);color:var(--hero-ink);padding:10px 14px;border-radius:18px 18px 4px 18px;font-size:15px;line-height:1.45}
+.qa .lui{align-self:flex-start;max-width:92%;background:var(--card);padding:12px 14px;border-radius:18px 18px 18px 4px;font-size:15px;line-height:1.55;white-space:pre-wrap}
+.qa .err{color:var(--coral)}
+.ask-row{display:flex;gap:8px;align-items:flex-end}
+.ask-row textarea{flex:1;min-height:48px;max-height:120px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:12px 14px;font:inherit;font-size:16px;resize:none}
+.ask-row button{width:48px;height:48px;border-radius:50%;border:0;background:var(--hero);color:var(--hero-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ask-row button:disabled{opacity:.5}
 .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .field input{height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font:inherit;font-weight:500}
 .spacer{flex-grow:1}
