@@ -1,0 +1,305 @@
+(function () {
+  'use strict';
+  var S = window.SEMAINE;
+  var KEY = 'cesoir-v1';
+  var INTERVALLES = [2, 4, 7, 21, 60]; // jours avant le prochain rappel, selon la boîte
+  var app = document.getElementById('app');
+  var params = new URLSearchParams(location.search);
+  var decalage = parseInt(params.get('decalage') || '0', 10) || 0; // pour tester : ?decalage=3
+
+  // ---------- état ----------
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+  }
+  var st = load();
+  function save() { localStorage.setItem(KEY, JSON.stringify(st)); }
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function now() { var d = new Date(); d.setDate(d.getDate() + decalage); return d; }
+  function today() { return ymd(now()); }
+  function addDays(s, n) { var p = s.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); d.setDate(d.getDate() + n); return ymd(d); }
+  function diffDays(a, b) { var pa = a.split('-'), pb = b.split('-'); return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 864e5); }
+  if (!st.start) { st.start = ymd(new Date()); st.done = {}; st.cards = {}; st.mode = 'auto'; st.quiz = {}; save(); }
+  st.done = st.done || {}; st.cards = st.cards || {}; st.quiz = st.quiz || {};
+  function jourCourant() { return Math.max(0, Math.min(S.jours.length - 1, diffDays(st.start, today()))); }
+  function semaineFinie() { return diffDays(st.start, today()) >= S.jours.length; }
+
+  // ---------- thème ----------
+  function themeActif() {
+    if (st.mode === 'jour' || st.mode === 'nuit') return st.mode;
+    var h = new Date().getHours();
+    return (h >= 20 || h < 6) ? 'nuit' : 'jour';
+  }
+  function appliquerTheme() {
+    var t = themeActif();
+    document.documentElement.setAttribute('data-theme', t);
+    document.getElementById('theme-color').setAttribute('content', t === 'nuit' ? '#0E1024' : '#F3F4FB');
+    document.getElementById('status-style').setAttribute('content', t === 'nuit' ? 'black-translucent' : 'default');
+  }
+  appliquerTheme();
+  setInterval(appliquerTheme, 60000);
+
+  // ---------- utilitaires ----------
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + String(s).padStart(2, '0'); }
+  var ICO = {
+    back: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    arrow: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    play: '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l12 7-12 7z"/></svg>',
+    check: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+    flame: '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z"/></svg>',
+    redo: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    gear: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    moon: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg>'
+  };
+  // petits dessins des cartes (trait = couleur du texte de la carte)
+  var V = {
+    urne: '<rect x="30" y="40" width="60" height="44" rx="6"/><path d="M48 40V22h24v18M44 40h32"/><path d="M52 30l6 5 10-10"/>',
+    tiers: '<circle cx="60" cy="60" r="34"/><path d="M60 60V26A34 34 0 0 1 89 77Z" fill="currentColor"/>',
+    lait: '<path d="M46 30h28l-4 12v40a6 6 0 0 1-6 6H56a6 6 0 0 1-6-6V42z"/><path d="M50 56h20"/><circle cx="92" cy="40" r="8"/><path d="M92 50v18M84 58h16"/>',
+    mine: '<path d="M14 86l24-30 14 14 18-26 36 42z"/><path d="M38 56l6-14M70 44l-4-14" /><circle cx="60" cy="28" r="6"/>',
+    etau: '<rect x="20" y="44" width="16" height="32" rx="3"/><rect x="84" y="44" width="16" height="32" rx="3"/><path d="M36 60h12M72 60h12"/><circle cx="60" cy="60" r="10"/>',
+    fracture: '<path d="M20 34h80v52H20z"/><path d="M62 34l-8 14 10 10-8 14 6 14"/>',
+    palais: '<path d="M22 86h76M28 86V50h64v36M24 50l36-22 36 22"/><path d="M40 86V62M60 86V62M80 86V62"/><path d="M86 22l10-8M92 30l12-2"/>',
+    stade: '<ellipse cx="60" cy="62" rx="42" ry="24"/><ellipse cx="60" cy="62" rx="22" ry="11"/><path d="M18 62v10c0 13 19 24 42 24s42-11 42-24V62"/>',
+    silence: '<circle cx="60" cy="58" r="30"/><path d="M46 66h28"/><path d="M40 40l40 40"/>',
+    labo: '<path d="M50 24h20M54 24v22L34 84a4 4 0 0 0 4 6h44a4 4 0 0 0 4-6L66 46V24"/><path d="M40 72h40"/><circle cx="56" cy="80" r="3" fill="currentColor"/><circle cx="66" cy="76" r="2" fill="currentColor"/>',
+    cadenas: '<rect x="36" y="54" width="48" height="36" rx="6"/><path d="M46 54V42a14 14 0 0 1 28 0v12"/><path d="M60 68v8"/>',
+    chute: '<path d="M18 30l26 22 16-10 28 36"/><path d="M88 62v16H72"/><path d="M18 92h86"/>',
+    bulle: '<circle cx="60" cy="54" r="28"/><path d="M48 44a14 14 0 0 1 10-6"/><path d="M60 82v12M52 94h16"/>',
+    casserole: '<path d="M28 52h52v20a14 14 0 0 1-14 14H42a14 14 0 0 1-14-14z"/><path d="M80 58h22"/><path d="M40 40l4-8M54 38l2-10M68 40l4-8"/>',
+    tirelire: '<ellipse cx="58" cy="64" rx="32" ry="22"/><path d="M50 42h16M40 84l-2 8M76 84l2 8M90 60h8"/><circle cx="74" cy="58" r="2.5" fill="currentColor"/><path d="M58 22v12"/>',
+    goutte: '<path d="M60 22C48 42 38 54 38 68a22 22 0 0 0 44 0c0-14-10-26-22-46z"/><path d="M84 30h16M92 22v16"/>',
+    ticket: '<path d="M22 40h76v12a8 8 0 0 0 0 16v12H22V68a8 8 0 0 0 0-16z"/><path d="M42 50v20M54 60h30"/>',
+    balance: '<path d="M60 24v64M40 88h40M26 40h68"/><path d="M26 40l-12 24h24zM94 40l-12 24h24z"/>'
+  };
+  function visuel(key) {
+    return '<svg aria-hidden="true" width="120" height="110" viewBox="0 0 120 110" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">' + (V[key] || V.bulle) + '</svg>';
+  }
+  function heroArt() {
+    var nuit = themeActif() === 'nuit';
+    var astre = nuit
+      ? '<circle cx="290" cy="64" r="34" fill="#E9C77B"/><circle cx="305" cy="55" r="31" fill="var(--hero)"/><g fill="#ECE8F5" opacity=".7"><circle cx="40" cy="40" r="1.6"/><circle cx="110" cy="28" r="1.2"/><circle cx="200" cy="50" r="1.4"/><circle cx="350" cy="110" r="1.4"/></g>'
+      : '<circle cx="290" cy="64" r="36" fill="#FFC93C"/>';
+    return '<svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + astre +
+      '<path d="M0 150 L60 80 L95 112 L150 50 L205 118 L240 92 L300 150Z" fill="var(--wave)"/>' +
+      '<path d="M128 76 L150 50 L172 76 L160 72 L150 80 L140 72Z" fill="' + (nuit ? '#D9D6EE' : '#FFFFFF') + '"/>' +
+      '<path d="M220 150 L280 98 L330 130 L370 104 L400 124 V190 H0 V150Z" fill="var(--coral)" opacity="' + (nuit ? '.75' : '1') + '"/>' +
+      '<path d="M0 168 Q50 156 100 168 T200 168 T300 168 T400 166 V190 H0Z" fill="' + (nuit ? '#0E1024' : '#15172A') + '" opacity=".35"/>' +
+      '</svg>';
+  }
+
+  // ---------- répétition espacée ----------
+  function qid(d, i) { return d + '-' + i; }
+  function getQ(id) { var p = id.split('-'); return S.jours[+p[0]].questions[+p[1]]; }
+  function planifierJour(d) {
+    S.jours[d].questions.forEach(function (_, i) {
+      var id = qid(d, i);
+      if (!st.cards[id]) st.cards[id] = { box: 0, due: addDays(today(), 2) };
+    });
+  }
+  function questionsDuSoir() {
+    var t = today();
+    var ids = Object.keys(st.cards).filter(function (id) { return st.cards[id].due <= t; });
+    ids.sort(function (a, b) { return st.cards[a].due < st.cards[b].due ? -1 : st.cards[a].due > st.cards[b].due ? 1 : (a < b ? -1 : 1); });
+    return ids.slice(0, 3);
+  }
+  function repondre(id, juste) {
+    var c = st.cards[id];
+    if (!c) return;
+    if (juste) { c.box = Math.min(c.box + 1, INTERVALLES.length - 1); c.due = addDays(today(), INTERVALLES[c.box]); }
+    else { c.box = 0; c.due = addDays(today(), 1); }
+    save();
+  }
+  function serie() {
+    var n = 0, d = today();
+    if (!st.done[d] && !st.quiz[d]) d = addDays(d, -1);
+    while (st.done[d] || st.quiz[d]) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  function jourFait(i) { return Object.keys(st.done).some(function (k) { return st.done[k] === i; }); }
+
+  // ---------- écrans ----------
+  var vue = { ecran: 'accueil', jour: null };
+  function go(ecran, extra) { vue = Object.assign({ ecran: ecran }, extra || {}); render(); window.scrollTo(0, 0); }
+
+  function render() {
+    appliquerTheme();
+    if (vue.ecran === 'lecon') return renderLecon();
+    if (vue.ecran === 'quiz') return renderQuiz();
+    if (vue.ecran === 'fin') return renderFin();
+    renderAccueil();
+  }
+
+  function renderAccueil() {
+    var jc = jourCourant();
+    var sel = vue.jour == null ? jc : vue.jour;
+    var J = S.jours[sel];
+    var nuit = themeActif() === 'nuit';
+    var nom = st.nom ? ' ' + esc(st.nom) : '';
+    var dus = questionsDuSoir();
+    var curio = dus.length === 0 && S.curiosite[jc] && !st.quiz[today()];
+    var lettres = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+    var startDay = (function () { var p = st.start.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); })();
+    var week = S.jours.map(function (_, i) {
+      var lettre = lettres[(startDay + 6 + i) % 7];
+      var fait = jourFait(i);
+      var cls = fait ? 'done' : (i === jc ? 'today' : (i > jc ? 'lock' : ''));
+      if (i === sel && sel !== jc) cls += ' sel';
+      var inner = fait ? ICO.check : (i > jc ? '' : String(i + 1));
+      var lab = 'Jour ' + (i + 1) + (fait ? ', fait' : i > jc ? ', pas encore disponible' : '');
+      return '<button type="button" class="' + cls + '" data-jour="' + i + '" aria-label="' + lab + '"' + (i > jc ? ' disabled' : '') + '>' + lettre + '<span class="b">' + inner + '</span></button>';
+    }).join('');
+    var quizTile = '';
+    if (dus.length) {
+      quizTile = '<button type="button" class="tile sun" data-go="quiz"><span class="ic">' + ICO.redo + '</span><span style="flex-grow:1"><b>Tes questions du soir</b><small>' + dus.length + ' question' + (dus.length > 1 ? 's' : '') + ' sur les jours précédents · 1 min</small></span>' + ICO.arrow + '</button>';
+    } else if (curio) {
+      quizTile = '<button type="button" class="tile sun" data-go="quiz"><span class="ic">?</span><span style="flex-grow:1"><b>Une devinette pour commencer</b><small>Les vraies révisions arrivent dans 2 jours</small></span>' + ICO.arrow + '</button>';
+    } else if (st.quiz[today()]) {
+      quizTile = '<div class="tile"><span class="ic">' + ICO.check + '</span><span><b>Questions du soir : faites</b><small>Les prochaines reviendront au bon moment</small></span></div>';
+    }
+    var fini = semaineFinie() && jourFait(S.jours.length - 1);
+    app.innerHTML =
+      '<div class="row between"><div><h1 class="h-display" style="font-size:24px">' + (nuit ? 'Bonsoir' : 'Salut') + nom + '</h1><div class="muted" style="font-size:13px;margin-top:2px">' + (nuit ? '10 minutes, et au lit.' : 'Une histoire vraie en 10 minutes.') + '</div></div>' +
+      '<div class="row" style="gap:8px"><span class="chip" style="display:flex;gap:6px;align-items:center;background:var(--card);color:var(--sun)">' + ICO.flame + '<span style="color:var(--ink)">' + serie() + '</span></span><button type="button" class="icon-btn" data-go="reglages" aria-label="Réglages">' + ICO.gear + '</button></div></div>' +
+      '<div class="week" role="group" aria-label="Ta semaine">' + week + '</div>' +
+      (fini ? '<div class="tile"><span class="ic">' + ICO.check + '</span><span><b>Semaine terminée, bravo !</b><small>La suite arrive bientôt. Tes questions continuent de revenir.</small></span></div>' : '') +
+      '<article class="hero"><div class="art">' + heroArt() + '<span class="tag">Jour ' + (sel + 1) + ' · ' + esc(S.titre) + '</span></div><div class="body">' +
+      '<h2 class="h-display">' + esc(J.titre) + '</h2><p>' + esc(J.accroche) + '</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip">' + Math.round((J.video.fin - J.video.debut) / 60) + ' min de vidéo</span><span class="chip">3 cartes</span><span class="chip">L\'histoire des Morales</span></div>' +
+      '<button type="button" class="pill-cta" data-go="lecon" style="margin-top:4px">' + (jourFait(sel) ? 'Revoir' : (nuit ? 'On y va' : "C'est parti")) + '<span class="dot">' + ICO.arrow + '</span></button></div></article>' +
+      quizTile;
+    app.querySelectorAll('[data-jour]').forEach(function (b) { b.addEventListener('click', function () { vue.jour = +b.getAttribute('data-jour'); render(); }); });
+    app.querySelector('[data-go="lecon"]').addEventListener('click', function () { go('lecon', { jour: sel }); });
+    var q = app.querySelector('[data-go="quiz"]'); if (q) q.addEventListener('click', function () { go('quiz', { suite: false }); });
+    app.querySelector('[data-go="reglages"]').addEventListener('click', ouvrirReglages);
+  }
+
+  function renderLecon() {
+    var d = vue.jour, J = S.jours[d], v = J.video;
+    var thumb = 'https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg';
+    var cols = [['var(--c1)', 'var(--c1b)'], ['var(--c2)', 'var(--c2b)'], ['var(--c3)', 'var(--c3b)']];
+    var cartes = J.cartes.map(function (c, i) {
+      return '<article class="kcard" style="background:' + cols[i][0] + '"><div class="vis" style="background:' + cols[i][1] + '">' + visuel(c.visuel) + '</div><div class="txt"><span class="h-display" style="font-size:15px">' + (i + 1) + ' / 3</span><h3>' + esc(c.titre) + '</h3><p>' + esc(c.texte) + '</p></div></article>';
+    }).join('');
+    var frise = J.frise.map(function (f) { return '<li><span class="pt"></span><div><b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join('');
+    var total = Math.max(v.duree || v.fin, 1);
+    app.innerHTML =
+      '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour">' + ICO.back + '</button><div class="progress"><i style="width:15%"></i></div><span class="h-display" style="font-size:15px">Jour ' + (d + 1) + '</span></div>' +
+      '<section style="display:flex;flex-direction:column;gap:12px"><h1 class="h-display section-title">D\'abord, l\'histoire.</h1>' +
+      '<div class="video"><div class="frame" id="frame"><img src="' + thumb + '" alt=""><button type="button" class="play" id="play" aria-label="Lire l\'extrait de ' + fmt(v.fin - v.debut) + '">' + ICO.play + '</button></div>' +
+      '<div class="meta"><div class="bar"><i style="left:' + (v.debut / total * 100) + '%;width:' + Math.max(4, (v.fin - v.debut) / total * 100) + '%"></i></div><div class="row between"><span>' + esc(v.chaine) + '</span><span>On regarde juste <b style="color:#fff">' + fmt(v.debut) + ' → ' + fmt(v.fin) + '</b></span></div></div></div></section>' +
+      '<section class="story"><h2 class="h-display section-title" style="margin-bottom:12px">Chez les Morales</h2>' + J.histoire.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '<div class="fam">' + esc(S.famille) + '</div></section>' +
+      '<section style="display:flex;flex-direction:column;gap:14px"><div class="row between" style="align-items:baseline"><h2 class="h-display section-title">Les 3 cartes</h2><span class="muted" style="font-size:13px">Glisse pour la suite</span></div><div class="cards" id="cards">' + cartes + '</div><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div></section>' +
+      '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">La frise</h2><ol class="frise">' + frise + '</ol></section>' +
+      '<section class="retenir"><span class="lab">À retenir</span><p>' + esc(J.retenir) + '</p></section>' +
+      (J.plus ? '<p class="muted" style="margin:0;font-size:14px">' + esc(J.plus) + '</p>' : '') +
+      '<div class="spacer"></div><button type="button" class="pill-cta alt" id="finir">' + (jourFait(d) ? 'Retour à l\'accueil' : 'J\'ai fini l\'histoire') + '<span class="dot">' + ICO.arrow + '</span></button>';
+    app.querySelector('[data-back]').addEventListener('click', function () { go('accueil', { jour: d }); });
+    app.querySelector('#play').addEventListener('click', function () {
+      var f = document.getElementById('frame');
+      var src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.id) + '?start=' + v.debut + '&end=' + v.fin + '&autoplay=1&playsinline=1&rel=0&modestbranding=1';
+      f.innerHTML = '<iframe src="' + src + '" title="' + esc(v.titre) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    });
+    var cardsEl = app.querySelector('#cards'), dots = app.querySelectorAll('.dots i');
+    cardsEl.addEventListener('scroll', function () {
+      var w = cardsEl.firstElementChild.getBoundingClientRect().width + 12;
+      var i = Math.round(cardsEl.scrollLeft / w);
+      dots.forEach(function (x, k) { x.classList.toggle('on', k === i); });
+    }, { passive: true });
+    var bar = app.querySelector('.progress i');
+    window.onscroll = function () {
+      if (vue.ecran !== 'lecon') return;
+      var h = document.documentElement.scrollHeight - innerHeight;
+      bar.style.width = Math.max(15, Math.min(100, scrollY / Math.max(h, 1) * 100)) + '%';
+    };
+    app.querySelector('#finir').addEventListener('click', function () {
+      if (!jourFait(d)) { st.done[today()] = d; planifierJour(d); save(); }
+      var dus = questionsDuSoir();
+      var curio = dus.length === 0 && S.curiosite[d] && !st.quiz[today()];
+      if ((dus.length || curio) && !st.quiz[today()]) go('quiz', { suite: true }); else go('fin');
+    });
+  }
+
+  function renderQuiz() {
+    if (!vue.liste) {
+      var dus = questionsDuSoir();
+      vue.liste = dus.length ? dus : (S.curiosite[jourCourant()] ? ['c-' + jourCourant()] : []);
+      vue.i = 0; vue.rep = null; vue.score = 0;
+    }
+    if (vue.i >= vue.liste.length) { st.quiz[today()] = true; save(); return go('fin', { score: vue.score, n: vue.liste.length }); }
+    var id = vue.liste[vue.i];
+    var curio = id.indexOf('c-') === 0;
+    var Q = curio ? S.curiosite[+id.slice(2)] : getQ(id);
+    var src = curio ? null : S.jours[+id.split('-')[0]];
+    var opts = Q.type === 'vf' ? ['Vrai', 'Légende'] : Q.options;
+    var bonne = Q.type === 'vf' ? (Q.vrai ? 0 : 1) : Q.bonne;
+    var rep = vue.rep;
+    var optsHtml = opts.map(function (o, k) {
+      var cls = 'opt';
+      if (rep != null) { if (k === bonne) cls += ' good'; else if (k === rep) cls += ' bad'; }
+      var mark = Q.type === 'vf' ? '' : '<span class="l">' + (rep != null && k === bonne ? '✓' : rep === k ? '✕' : 'ABC'[k]) + '</span>';
+      return '<button type="button" class="' + cls + '" data-k="' + k + '"' + (rep != null ? ' disabled' : '') + '>' + mark + '<span>' + esc(o) + '</span></button>';
+    }).join('');
+    var juste = rep === bonne;
+    var card = curio ? null : st.cards[id];
+    var boxes = '';
+    if (rep != null && !curio) {
+      var b = card.box, labels = ['demain', '4 jours', '1 semaine', '3 semaines'];
+      boxes = '<section style="display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:26px;background:var(--card)"><b class="h-display" style="font-size:17px">' + (juste ? 'Elle reviendra plus tard' : 'Elle revient demain') + '</b><div class="boxes">' +
+        labels.map(function (l, k) { return '<div class="' + (k === (juste ? Math.min(b, 3) : 0) ? 'on' : '') + '"><span></span>' + l + '</div>'; }).join('') +
+        '</div><p class="muted" style="margin:0;font-size:13px;line-height:1.45">Bonne réponse : la question avance d\'une boîte et revient plus tard. Erreur : elle revient vite.</p></section>';
+    }
+    app.innerHTML =
+      '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour à l\'accueil">' + ICO.back + '</button><div class="progress"><i style="width:' + ((vue.i + (rep != null ? 1 : 0)) / vue.liste.length * 100) + '%"></i></div><span class="h-display" style="font-size:15px">' + (vue.i + 1) + ' / ' + vue.liste.length + '</span></div>' +
+      (src ? '<div class="from">' + ICO.redo + '<span>Ça vient du jour ' + (+id.split('-')[0] + 1) + ' : <b style="color:var(--ink)">' + esc(src.titre) + '</b></span></div>' : '') +
+      '<div class="qcard"><span class="lab">' + (curio ? 'Devinette' : Q.type === 'vf' ? 'Vrai ou légende ?' : 'Question') + '</span><h1 class="h-display">' + esc(Q.q) + '</h1></div>' +
+      '<div class="opts' + (Q.type === 'vf' ? ' two' : '') + '">' + optsHtml + '</div>' +
+      (rep != null ? '<div class="feedback"><b>' + (juste ? (curio ? 'Bien vu !' : 'Bien joué !') : (curio ? 'Raté, mais tu vas voir pourquoi' : 'Pas tout à fait')) + '</b><p>' + esc(Q.expl) + '</p>' + (Q.plus ? '<p class="plus"><b>Le petit plus :</b> ' + esc(Q.plus) + '</p>' : '') + '</div>' + boxes : '<p class="muted" style="margin:0;font-size:14px">Fie-toi à ton instinct.</p>') +
+      '<div class="spacer"></div>' +
+      (rep != null ? '<button type="button" class="pill-cta alt" id="next">' + (vue.i + 1 < vue.liste.length ? 'Question suivante' : 'Terminer') + '<span class="dot">' + ICO.arrow + '</span></button>' : '');
+    app.querySelector('[data-back]').addEventListener('click', function () { go('accueil'); });
+    app.querySelectorAll('[data-k]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (vue.rep != null) return;
+        vue.rep = +btn.getAttribute('data-k');
+        var ok = vue.rep === bonne;
+        if (ok) vue.score++;
+        if (!curio) repondre(id, ok);
+        renderQuiz();
+      });
+    });
+    var nx = app.querySelector('#next');
+    if (nx) nx.addEventListener('click', function () { vue.i++; vue.rep = null; renderQuiz(); window.scrollTo(0, 0); });
+  }
+
+  function renderFin() {
+    var nuit = themeActif() === 'nuit';
+    var s = serie();
+    app.innerHTML =
+      '<div class="spacer"></div><div class="center" style="display:flex;flex-direction:column;gap:16px">' +
+      '<div style="width:120px;height:120px;border-radius:50%;background:var(--sun);display:flex;align-items:center;justify-content:center;color:#15172A">' + (nuit ? ICO.moon.replace('width="22" height="22"', 'width="56" height="56"') : ICO.check.replace('width="14" height="14"', 'width="56" height="56"')) + '</div>' +
+      '<h1 class="h-display" style="font-size:32px">' + (nuit ? 'Bonne nuit !' : 'Bien joué !') + '</h1>' +
+      '<p class="muted" style="margin:0;font-size:16px;line-height:1.5;max-width:300px">' + (s > 1 ? s + ' soirs d\'affilée. ' : '') + 'Ton cerveau va trier tout ça pendant que tu dors. Les questions reviendront au bon moment.</p></div>' +
+      '<div class="spacer"></div><button type="button" class="pill-cta alt" id="home">Retour à l\'accueil<span class="dot">' + ICO.arrow + '</span></button>';
+    app.querySelector('#home').addEventListener('click', function () { go('accueil'); });
+  }
+
+  function ouvrirReglages() {
+    var bg = document.createElement('div');
+    bg.className = 'sheet-bg';
+    bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="Réglages"><h2 class="h-display" style="font-size:24px">Réglages</h2>' +
+      '<label class="field">Ton prénom (gardé seulement sur ce téléphone)<input id="nom" type="text" autocomplete="given-name" value="' + esc(st.nom || '') + '"></label>' +
+      '<div class="field">Apparence<div class="seg" role="group" aria-label="Apparence"><button type="button" data-m="auto">Auto</button><button type="button" data-m="jour">Jour</button><button type="button" data-m="nuit">Nuit</button></div><span class="muted" style="font-weight:400;font-size:13px">En auto, le mode nuit s\'allume de 20 h à 6 h.</span></div>' +
+      '<button type="button" class="pill-cta alt" id="ok">C\'est bon<span class="dot">' + ICO.check + '</span></button></div>';
+    document.body.appendChild(bg);
+    function maj() { bg.querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === (st.mode || 'auto')); }); }
+    maj();
+    bg.querySelectorAll('[data-m]').forEach(function (b) { b.addEventListener('click', function () { st.mode = b.getAttribute('data-m'); save(); appliquerTheme(); maj(); }); });
+    function fermer() { st.nom = bg.querySelector('#nom').value.trim().slice(0, 30); save(); bg.remove(); render(); }
+    bg.querySelector('#ok').addEventListener('click', fermer);
+    bg.addEventListener('click', function (e) { if (e.target === bg) fermer(); });
+  }
+
+  render();
+  if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+})();
