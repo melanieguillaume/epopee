@@ -79,7 +79,7 @@
     var nuit = themeActif() === 'nuit';
     var astre = nuit
       ? '<circle cx="290" cy="64" r="34" fill="#E9C77B"/><circle cx="305" cy="55" r="31" fill="var(--hero)"/><g fill="#ECE8F5" opacity=".7"><circle cx="40" cy="40" r="1.6"/><circle cx="110" cy="28" r="1.2"/><circle cx="200" cy="50" r="1.4"/><circle cx="350" cy="110" r="1.4"/></g>'
-      : '<circle cx="290" cy="64" r="36" fill="#FFC93C"/>';
+      : '<circle cx="290" cy="64" r="36" fill="var(--sun)"/>';
     return '<svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + astre +
       '<path d="M0 150 L60 80 L95 112 L150 50 L205 118 L240 92 L300 150Z" fill="var(--wave)"/>' +
       '<path d="M128 76 L150 50 L172 76 L160 72 L150 80 L140 72Z" fill="' + (nuit ? '#D9D6EE' : '#FFFFFF') + '"/>' +
