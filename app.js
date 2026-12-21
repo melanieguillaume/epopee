@@ -20,8 +20,16 @@
   function diffDays(a, b) { var pa = a.split('-'), pb = b.split('-'); return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 864e5); }
   if (!st.start) { st.start = ymd(new Date()); st.done = {}; st.cards = {}; st.mode = 'auto'; st.quiz = {}; save(); }
   st.done = st.done || {}; st.cards = st.cards || {}; st.quiz = st.quiz || {};
-  function jourCourant() { return Math.max(0, Math.min(S.jours.length - 1, diffDays(st.start, today()))); }
-  function semaineFinie() { return diffDays(st.start, today()) >= S.jours.length; }
+  // épisodes terminés (on peut en enchaîner plusieurs le même soir)
+  if (!Array.isArray(st.faits)) {
+    st.faits = [];
+    Object.keys(st.done).forEach(function (k) { if (st.faits.indexOf(st.done[k]) < 0) st.faits.push(st.done[k]); });
+    save();
+  }
+  function jourFait(i) { return st.faits.indexOf(i) >= 0; }
+  // le prochain épisode à faire : le premier pas encore terminé
+  function jourCourant() { for (var i = 0; i < S.jours.length; i++) { if (!jourFait(i)) return i; } return S.jours.length - 1; }
+  function semaineFinie() { return S.jours.every(function (_, i) { return jourFait(i); }); }
 
   // ---------- thème ----------
   function themeActif() {
@@ -116,7 +124,6 @@
     while (st.done[d] || st.quiz[d]) { n++; d = addDays(d, -1); }
     return n;
   }
-  function jourFait(i) { return Object.keys(st.done).some(function (k) { return st.done[k] === i; }); }
 
   // ---------- écrans ----------
   var vue = { ecran: 'accueil', jour: null };
@@ -138,15 +145,13 @@
     var nom = st.nom ? ' ' + esc(st.nom) : '';
     var dus = questionsDuSoir();
     var curio = dus.length === 0 && S.curiosite[jc] && !st.quiz[today()];
-    var lettres = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-    var startDay = (function () { var p = st.start.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); })();
     var week = S.jours.map(function (_, i) {
-      var lettre = lettres[(startDay + 6 + i) % 7];
+      var lettre = String(i + 1);
       var fait = jourFait(i);
       var cls = fait ? 'done' : (i === jc ? 'today' : (i > jc ? 'lock' : ''));
       if (i === sel && sel !== jc) cls += ' sel';
-      var inner = fait ? ICO.check : (i > jc ? '' : String(i + 1));
-      var lab = 'Jour ' + (i + 1) + (fait ? ', fait' : i > jc ? ', pas encore disponible' : '');
+      var inner = fait ? ICO.check : (i === jc ? '●' : '');
+      var lab = 'Épisode ' + (i + 1) + (fait ? ', fait' : i > jc ? ', termine d\'abord le précédent' : '');
       return '<button type="button" class="' + cls + '" data-jour="' + i + '" aria-label="' + lab + '"' + (i > jc ? ' disabled' : '') + '>' + lettre + '<span class="b">' + inner + '</span></button>';
     }).join('');
     var quizTile = '';
@@ -157,15 +162,15 @@
     } else if (st.quiz[today()]) {
       quizTile = '<div class="tile"><span class="ic">' + ICO.check + '</span><span><b>Questions du soir : faites</b><small>Les prochaines reviendront au bon moment</small></span></div>';
     }
-    var fini = semaineFinie() && jourFait(S.jours.length - 1);
+    var fini = semaineFinie();
     app.innerHTML =
       '<div class="row between"><div><h1 class="h-display" style="font-size:24px">' + (nuit ? 'Bonsoir' : 'Salut') + nom + '</h1><div class="muted" style="font-size:13px;margin-top:2px">' + (nuit ? '10 minutes, et au lit.' : 'Une histoire vraie en 10 minutes.') + '</div></div>' +
       '<div class="row" style="gap:8px"><span class="chip" style="display:flex;gap:6px;align-items:center;background:var(--card);color:var(--sun)">' + ICO.flame + '<span style="color:var(--ink)">' + serie() + '</span></span><button type="button" class="icon-btn" data-go="reglages" aria-label="Réglages">' + ICO.gear + '</button></div></div>' +
-      '<div class="week" role="group" aria-label="Ta semaine">' + week + '</div>' +
+      '<div class="week" role="group" aria-label="Les épisodes de la semaine">' + week + '</div>' +
       (fini ? '<div class="tile"><span class="ic">' + ICO.check + '</span><span><b>Semaine terminée, bravo !</b><small>La suite arrive bientôt. Tes questions continuent de revenir.</small></span></div>' : '') +
-      '<article class="hero"><div class="art">' + heroArt() + '<span class="tag">Jour ' + (sel + 1) + ' · ' + esc(S.titre) + '</span></div><div class="body">' +
+      '<article class="hero"><div class="art">' + heroArt() + '<span class="tag">Épisode ' + (sel + 1) + ' · ' + esc(S.titre) + '</span></div><div class="body">' +
       '<h2 class="h-display">' + esc(J.titre) + '</h2><p>' + esc(J.accroche) + '</p>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip">' + Math.round((J.video.fin - J.video.debut) / 60) + ' min de vidéo</span><span class="chip">3 cartes</span><span class="chip">L\'histoire des Morales</span></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip">' + Math.max(1, Math.round((J.video.fin - J.video.debut) / 60)) + ' min de vidéo</span><span class="chip">3 cartes</span><span class="chip">L\'histoire des Morales</span></div>' +
       '<button type="button" class="pill-cta" data-go="lecon" style="margin-top:4px">' + (jourFait(sel) ? 'Revoir' : (nuit ? 'On y va' : "C'est parti")) + '<span class="dot">' + ICO.arrow + '</span></button></div></article>' +
       quizTile;
     app.querySelectorAll('[data-jour]').forEach(function (b) { b.addEventListener('click', function () { vue.jour = +b.getAttribute('data-jour'); render(); }); });
@@ -184,10 +189,13 @@
     var frise = J.frise.map(function (f) { return '<li><span class="pt"></span><div><b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join('');
     var total = Math.max(v.duree || v.fin, 1);
     app.innerHTML =
-      '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour">' + ICO.back + '</button><div class="progress"><i style="width:15%"></i></div><span class="h-display" style="font-size:15px">Jour ' + (d + 1) + '</span></div>' +
-      '<section style="display:flex;flex-direction:column;gap:12px"><h1 class="h-display section-title">D\'abord, l\'histoire.</h1>' +
+      '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour">' + ICO.back + '</button><div class="progress"><i style="width:15%"></i></div><span class="h-display" style="font-size:15px">Épisode ' + (d + 1) + '</span></div>' +
+      '<header style="display:flex;flex-direction:column;gap:6px"><h1 class="h-display" style="font-size:30px;line-height:1.05;margin:0">' + esc(J.titre) + '</h1><p class="muted" style="margin:0;font-size:15px;line-height:1.45">' + esc(J.accroche) + '</p></header>' +
+      (J.photo ? '<figure class="portrait"><div class="ph"><img src="' + esc(J.photo.src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div><figcaption><span>' + esc(J.photo.legende) + '</span><small>Photo : ' + esc(J.photo.credit) + '</small></figcaption></figure>' : '') +
+      (J.contexte ? '<section class="comprendre"><span class="lab">Pour comprendre</span><ul>' + J.contexte.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></section>' : '') +
+      '<section style="display:flex;flex-direction:column;gap:12px"><h2 class="h-display section-title">En images</h2>' + (v.avant ? '<p class="avant">' + esc(v.avant) + '</p>' : '') +
       '<div class="video"><div class="frame" id="frame"><img src="' + thumb + '" alt=""><button type="button" class="play" id="play" aria-label="Lire l\'extrait de ' + fmt(v.fin - v.debut) + '">' + ICO.play + '</button></div>' +
-      '<div class="meta"><div class="bar"><i style="left:' + (v.debut / total * 100) + '%;width:' + Math.max(4, (v.fin - v.debut) / total * 100) + '%"></i></div><div class="row between"><span>' + esc(v.chaine) + '</span><span>On regarde juste <b style="color:#fff">' + fmt(v.debut) + ' → ' + fmt(v.fin) + '</b></span></div></div></div></section>' +
+      '<div class="meta"><div class="bar"><i style="left:' + (v.debut / total * 100) + '%;width:' + Math.max(4, (v.fin - v.debut) / total * 100) + '%"></i></div><div class="row between"><span>' + esc(v.chaine) + '</span><span>' + (v.debut === 0 && v.fin >= (v.duree || v.fin) ? 'Durée <b style="color:#fff">' + fmt(v.fin) + '</b>' : 'On regarde juste <b style="color:#fff">' + fmt(v.debut) + ' → ' + fmt(v.fin) + '</b>') + '</span></div></div></div></section>' +
       '<section class="story"><h2 class="h-display section-title" style="margin-bottom:12px">Chez les Morales</h2>' + J.histoire.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '<div class="fam">' + esc(S.famille) + '</div></section>' +
       '<section style="display:flex;flex-direction:column;gap:14px"><div class="row between" style="align-items:baseline"><h2 class="h-display section-title">Les 3 cartes</h2><span class="muted" style="font-size:13px">Glisse pour la suite</span></div><div class="cards" id="cards">' + cartes + '</div><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div></section>' +
       '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">La frise</h2><ol class="frise">' + frise + '</ol></section>' +
@@ -213,17 +221,20 @@
       bar.style.width = Math.max(15, Math.min(100, scrollY / Math.max(h, 1) * 100)) + '%';
     };
     app.querySelector('#finir').addEventListener('click', function () {
-      if (!jourFait(d)) { st.done[today()] = d; planifierJour(d); save(); }
+      var nouveau = !jourFait(d);
+      if (nouveau) { st.faits.push(d); st.done[today()] = d; planifierJour(d); save(); }
+      if (!nouveau) return go('accueil');
       var dus = questionsDuSoir();
       var curio = dus.length === 0 && S.curiosite[d] && !st.quiz[today()];
-      if ((dus.length || curio) && !st.quiz[today()]) go('quiz', { suite: true }); else go('fin');
+      if ((dus.length || curio) && !st.quiz[today()]) go('quiz', { suite: true, curioIdx: d }); else go('fin');
     });
   }
 
   function renderQuiz() {
     if (!vue.liste) {
       var dus = questionsDuSoir();
-      vue.liste = dus.length ? dus : (S.curiosite[jourCourant()] ? ['c-' + jourCourant()] : []);
+      var ci = vue.curioIdx != null ? vue.curioIdx : jourCourant();
+      vue.liste = dus.length ? dus : (S.curiosite[ci] ? ['c-' + ci] : []);
       vue.i = 0; vue.rep = null; vue.score = 0;
     }
     if (vue.i >= vue.liste.length) { st.quiz[today()] = true; save(); return go('fin', { score: vue.score, n: vue.liste.length }); }
@@ -275,13 +286,18 @@
   function renderFin() {
     var nuit = themeActif() === 'nuit';
     var s = serie();
+    var suivant = semaineFinie() ? null : jourCourant();
     app.innerHTML =
       '<div class="spacer"></div><div class="center" style="display:flex;flex-direction:column;gap:16px">' +
       '<div style="width:120px;height:120px;border-radius:50%;background:var(--sun);display:flex;align-items:center;justify-content:center;color:#15172A">' + (nuit ? ICO.moon.replace('width="22" height="22"', 'width="56" height="56"') : ICO.check.replace('width="14" height="14"', 'width="56" height="56"')) + '</div>' +
       '<h1 class="h-display" style="font-size:32px">' + (nuit ? 'Bonne nuit !' : 'Bien joué !') + '</h1>' +
-      '<p class="muted" style="margin:0;font-size:16px;line-height:1.5;max-width:300px">' + (s > 1 ? s + ' soirs d\'affilée. ' : '') + 'Ton cerveau va trier tout ça pendant que tu dors. Les questions reviendront au bon moment.</p></div>' +
-      '<div class="spacer"></div><button type="button" class="pill-cta alt" id="home">Retour à l\'accueil<span class="dot">' + ICO.arrow + '</span></button>';
+      '<p class="muted" style="margin:0;font-size:16px;line-height:1.5;max-width:300px">' + (s > 1 ? s + ' soirs d\'affilée. ' : '') + (suivant != null ? 'Tu as encore un peu de temps ? L\'épisode suivant est prêt. Sinon, ton cerveau va trier tout ça pendant que tu dors.' : 'Ton cerveau va trier tout ça pendant que tu dors. Les questions reviendront au bon moment.') + '</p></div>' +
+      '<div class="spacer"></div>' +
+      (suivant != null
+        ? '<div class="suite"><button type="button" class="pill-cta alt" id="next-ep">Enchaîner : épisode ' + (suivant + 1) + '<span class="dot">' + ICO.arrow + '</span></button><p class="muted center" style="margin:0;font-size:13px">' + esc(S.jours[suivant].titre) + '</p><button type="button" class="lien" id="home">C\'est tout pour ce soir</button></div>'
+        : '<button type="button" class="pill-cta alt" id="home">Retour à l\'accueil<span class="dot">' + ICO.arrow + '</span></button>');
     app.querySelector('#home').addEventListener('click', function () { go('accueil'); });
+    var ne = app.querySelector('#next-ep'); if (ne) ne.addEventListener('click', function () { go('lecon', { jour: suivant }); });
   }
 
   function ouvrirReglages() {
