@@ -82,10 +82,8 @@
     ticket: '<path d="M22 40h76v12a8 8 0 0 0 0 16v12H22V68a8 8 0 0 0 0-16z"/><path d="M42 50v20M54 60h30"/>',
     balance: '<path d="M60 24v64M40 88h40M26 40h68"/><path d="M26 40l-12 24h24zM94 40l-12 24h24z"/>'
   };
-  function askBtn(passage) {
-    if (!RELAIS) return '';
-    return '<button type="button" class="ask" data-ask="' + esc(passage) + '"><span aria-hidden="true">?</span>J\'ai une question</button>';
-  }
+  // marque une partie de la leçon : le bouton « ? » flottant envoie la partie visible à Claude
+  function askBtn(passage) { return '<span hidden data-sec="' + esc(passage) + '"></span>'; }
   function avatar(p, size) {
     size = size || 52;
     var hair = {
@@ -211,8 +209,9 @@
     }).join('');
     var frise = J.frise.map(function (f) { return '<li><span class="pt"></span><div><b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join('');
     var total = v ? Math.max(v.duree || v.fin, 1) : 1;
-    var gens = (J.persos || []).map(perso).filter(Boolean);
-    var famille = gens.length ? '<div class="gens">' + gens.map(function (p) { return '<div class="gen">' + avatar(p) + '<div><b>' + esc(p.nom) + '</b><span>' + esc(p.role) + '</span></div></div>'; }).join('') + '</div>' : '';
+    var tous = S.personnages || [];
+    var rappel = tous.length ? '<details class="rappel"><summary>' + tous.map(function (p) { return avatar(p, 28); }).join('') + '<span>Qui sont les Morales ?</span><i aria-hidden="true">›</i></summary><div class="gens">' + tous.map(function (p) { return '<div class="gen' + ((J.persos || []).indexOf(p.id) >= 0 ? ' ici' : '') + '">' + avatar(p) + '<div><b>' + esc(p.nom) + ((J.persos || []).indexOf(p.id) >= 0 ? ' <em>dans cet épisode</em>' : '') + '</b><span>' + esc(p.role) + '</span></div></div>'; }).join('') + '<p class="fam">' + esc(S.famille) + '</p></div></details>' : '';
+    var famille = '';
     var friseSemaine = '';
     if (d === S.jours.length - 1) {
       friseSemaine = '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">Toute la semaine</h2><p class="muted" style="margin:0;font-size:14px">De l\'élection d\'Allende à aujourd\'hui, en un coup d\'œil.</p><ol class="frise">' +
@@ -221,6 +220,7 @@
     app.innerHTML =
       '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour">' + ICO.back + '</button><div class="progress"><i style="width:15%"></i></div><span class="h-display" style="font-size:15px">Épisode ' + (d + 1) + '</span></div>' +
       '<header style="display:flex;flex-direction:column;gap:6px"><h1 class="h-display" style="font-size:30px;line-height:1.05;margin:0">' + esc(J.titre) + '</h1><p class="muted" style="margin:0;font-size:15px;line-height:1.45">' + esc(J.accroche) + '</p></header>' +
+      rappel +
       (J.photo ? '<figure class="portrait"><div class="ph"><img src="' + esc(J.photo.src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div><figcaption><span>' + esc(J.photo.legende) + '</span><small>Photo : ' + esc(J.photo.credit) + '</small></figcaption></figure>' : '') +
       (J.contexte ? '<section class="comprendre"><span class="lab">Pour comprendre</span><ul>' + J.contexte.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' + askBtn('Pour comprendre :\n' + J.contexte.join('\n')) + '</section>' : '') +
       (v ? '<section style="display:flex;flex-direction:column;gap:12px"><h2 class="h-display section-title">En images</h2>' + (v.avant ? '<p class="avant">' + esc(v.avant) + '</p>' : '') +
@@ -231,9 +231,21 @@
       '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">La frise</h2><ol class="frise">' + frise + '</ol></section>' +
       '<section class="retenir"><span class="lab">À retenir</span><p>' + esc(J.retenir) + '</p>' + askBtn('À retenir : ' + J.retenir) + '</section>' +
       (J.plus ? '<p class="muted" style="margin:0;font-size:14px">' + esc(J.plus) + '</p>' : '') + friseSemaine +
+      (RELAIS ? '<button type="button" class="fab" id="fab" aria-label="J\'ai une question">?</button>' : '') +
       '<div class="spacer"></div><button type="button" class="pill-cta alt" id="finir">' + (jourFait(d) ? 'Retour à l\'accueil' : 'J\'ai fini l\'histoire') + '<span class="dot">' + ICO.arrow + '</span></button>';
     app.querySelector('[data-back]').addEventListener('click', function () { go('accueil', { jour: d }); });
-    app.querySelectorAll('[data-ask]').forEach(function (b) { b.addEventListener('click', function () { ouvrirQuestion(J.titre, b.getAttribute('data-ask')); }); });
+    var fab = app.querySelector('#fab');
+    if (fab) fab.addEventListener('click', function () {
+      // la partie de la leçon qui est au milieu de l'écran
+      var milieu = innerHeight / 2, choisi = null, best = 1e9;
+      app.querySelectorAll('[data-sec]').forEach(function (m) {
+        var r = m.parentElement.getBoundingClientRect();
+        var dist = (r.top <= milieu && r.bottom >= milieu) ? 0 : Math.min(Math.abs(r.top - milieu), Math.abs(r.bottom - milieu));
+        if (dist < best) { best = dist; choisi = m.getAttribute('data-sec'); }
+      });
+      var tout = ['Pour comprendre : ' + (J.contexte || []).join(' '), 'Chez les Morales : ' + J.histoire.join(' '), 'Cartes : ' + J.cartes.map(function (c) { return c.titre + ' : ' + c.texte; }).join(' | '), 'À retenir : ' + J.retenir].join('\n');
+      ouvrirQuestion(J.titre, choisi || J.accroche, tout);
+    });
     var playBtn = app.querySelector('#play');
     if (playBtn) playBtn.addEventListener('click', function () {
       var f = document.getElementById('frame');
@@ -332,13 +344,13 @@
     var ne = app.querySelector('#next-ep'); if (ne) ne.addEventListener('click', function () { go('lecon', { jour: suivant }); });
   }
 
-  function ouvrirQuestion(episode, passage) {
+  function ouvrirQuestion(episode, passage, tout) {
     var echanges = [];
     var bg = document.createElement('div');
     bg.className = 'sheet-bg';
     bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="J\'ai une question"><div class="row between"><h2 class="h-display" style="font-size:22px">J\'ai une question</h2><button type="button" class="icon-btn" data-close aria-label="Fermer">✕</button></div>' +
-      '<div class="qa" id="qa"><div class="ctx">' + esc(passage) + '</div></div>' +
-      '<div class="ask-row"><textarea id="q" rows="1" placeholder="Pose ta question sur ce passage…" maxlength="600"></textarea><button type="button" id="send" aria-label="Envoyer">' + ICO.arrow + '</button></div></div>';
+      '<div class="qa" id="qa"><div class="ctx"><span>À propos de : ' + esc(passage) + '</span></div></div>' +
+      '<div class="ask-row"><textarea id="q" rows="1" placeholder="Pose ta question…" maxlength="600"></textarea><button type="button" id="send" aria-label="Envoyer">' + ICO.arrow + '</button></div></div>';
     document.body.appendChild(bg);
     var qa = bg.querySelector('#qa'), ta = bg.querySelector('#q'), send = bg.querySelector('#send');
     setTimeout(function () { ta.focus(); }, 50);
@@ -349,7 +361,7 @@
       ta.value = ''; send.disabled = true;
       bulle('moi', q);
       var att = bulle('lui', 'Je réfléchis…');
-      fetch(RELAIS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episode: episode, passage: passage, echanges: echanges, question: q }) })
+      fetch(RELAIS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episode: episode, passage: ('Elle est en train de lire : ' + passage + (tout ? '\n\nTout l\'épisode :\n' + tout : '')).slice(0, 4000), echanges: echanges, question: q }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d.texte) { att.textContent = d.texte; echanges.push({ role: 'user', texte: q }, { role: 'assistant', texte: d.texte }); }
