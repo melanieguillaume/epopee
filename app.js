@@ -113,7 +113,9 @@
     lettre: '<rect x="18" y="32" width="84" height="54" rx="5"/><path d="M18 36l42 30 42-30"/>',
     livre: '<path d="M60 30c-10-6-24-8-40-6v58c16-2 30 0 40 6 10-6 24-8 40-6V24c-16-2-30 0-40 6z"/><path d="M60 30v58"/>',
     etoile: '<path d="M60 16l12 28 30 2-23 19 8 29-27-17-27 17 8-29-23-19 30-2z"/>',
-    balance: '<path d="M60 24v64M40 88h40M26 40h68"/><path d="M26 40l-12 24h24zM94 40l-12 24h24z"/>'
+    bateau: '<path d="M14 72h92l-12 18H26z"/><rect x="34" y="50" width="44" height="22" rx="2"/><path d="M56 50V22M48 22h16M64 32l20 8-20 6"/><path d="M8 98c8-4 16-4 24 0s16 4 24 0 16-4 24 0 16 4 24 0"/>',
+    chaine: '<rect x="12" y="44" width="30" height="20" rx="10"/><rect x="34" y="44" width="30" height="20" rx="10"/><path d="M70 50l8-8M74 62l10 2M68 40l2-10"/><rect x="82" y="44" width="28" height="20" rx="10"/>',
+        balance: '<path d="M60 24v64M40 88h40M26 40h68"/><path d="M26 40l-12 24h24zM94 40l-12 24h24z"/>'
   };
   // marque une partie de la leçon : le bouton « ? » flottant envoie la partie visible à Claude
   function askBtn(passage) { return '<span hidden data-sec="' + esc(passage) + '"></span>'; }
@@ -231,9 +233,9 @@
     app.innerHTML =
       '<div class="row between"><div><h1 class="h-display" style="font-size:24px">' + (nuit ? 'Bonsoir' : 'Salut') + nom + '</h1><div class="muted" style="font-size:13px;margin-top:2px">' + (nuit ? '10 minutes, et au lit.' : 'Une histoire vraie en 10 minutes.') + '</div></div>' +
       '<div class="row" style="gap:8px"><span class="chip" style="display:flex;gap:6px;align-items:center;background:var(--card);color:var(--sun)">' + ICO.flame + '<span style="color:var(--ink)">' + serie() + '</span></span><button type="button" class="icon-btn" data-go="reglages" aria-label="Réglages">' + ICO.gear + '</button></div></div>' +
-      '<div class="row between" style="align-items:baseline;margin-bottom:-12px"><b class="h-display" style="font-size:15px">' + (S.special ? 'Épisode spécial' : 'Semaine ' + S.num) + ' · ' + esc(S.titre) + '</b>' +
+      '<div class="row between" style="align-items:baseline;margin-bottom:-12px"><b class="h-display" style="font-size:15px">' + (S.special ? 'Épisode spécial, entre deux semaines' : 'Semaine ' + S.num + ' · ' + esc(S.titre)) + '</b>' +
       '<span class="row" style="gap:4px">' + (d0 > 0 ? '<button type="button" class="icon-btn sm" data-sem="' + (d0 - 1) + '" aria-label="Semaine précédente">' + ICO.back + '</button>' : '') + (d0 + S.jours.length < EP.length && d0 + S.jours.length <= jc ? '<button type="button" class="icon-btn sm" data-sem="' + (d0 + S.jours.length) + '" aria-label="Semaine suivante" style="transform:scaleX(-1)">' + ICO.back + '</button>' : '') + '</span></div>' +
-      '<div class="week" role="group" aria-label="Les épisodes de la semaine">' + week + '</div>' +
+      (S.special ? '' : '<div class="week" role="group" aria-label="Les épisodes de la semaine">' + week + '</div>') +
       (fini ? '<div class="tile"><span class="ic">' + ICO.check + '</span><span><b>Tout est fait, bravo !</b><small>La suite arrive bientôt. Tes questions continuent de revenir.</small></span></div>' : '') +
       '<article class="hero"><div class="art">' + heroArt() + '<span class="tag">' + (S.special ? 'Épisode spécial' : 'Épisode ' + (E.k + 1)) + ' · ' + esc(S.titre) + '</span></div><div class="body">' +
       '<h2 class="h-display">' + esc(J.titre) + '</h2><p>' + esc(J.accroche) + '</p>' +
@@ -260,7 +262,7 @@
     var rappel = tous.length ? '<details class="rappel"><summary>' + tous.map(function (p) { return avatar(p, 28); }).join('') + '<span>' + esc(S.rappel || 'Qui sont les Morales ?') + '</span><i aria-hidden="true">›</i></summary><div class="gens">' + tous.map(function (p) { return '<div class="gen' + ((J.persos || []).indexOf(p.id) >= 0 ? ' ici' : '') + '">' + avatar(p) + '<div><b>' + esc(p.nom) + ((J.persos || []).indexOf(p.id) >= 0 ? ' <em>dans cet épisode</em>' : '') + '</b><span>' + esc(p.role) + '</span></div></div>'; }).join('') + '<p class="fam">' + esc(S.famille) + '</p></div></details>' : '';
     var famille = '';
     var friseSemaine = '';
-    if (E.k === S.jours.length - 1) {
+    if (E.k === S.jours.length - 1 && !S.special) {
       friseSemaine = '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">Toute la semaine</h2><p class="muted" style="margin:0;font-size:14px">' + esc(S.resumeFrise || 'Toute l\'histoire, en un coup d\'œil.') + '</p><ol class="frise">' +
         S.jours.map(function (jj, k) { return jj.frise.map(function (f, n) { return '<li><span class="pt"></span><div>' + (n === 0 ? '<small class="ep">Épisode ' + (k + 1) + ' · ' + esc(jj.titre) + '</small>' : '') + '<b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join(''); }).join('') + '</ol></section>';
     }
