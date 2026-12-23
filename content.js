@@ -1,7 +1,12 @@
 // Semaine 1 : le Chili, d'Allende aux Chicago Boys.
 // La famille Morales est inventée ; ce qui lui arrive est arrivé à de vrais Chiliens.
-window.SEMAINE = {
+window.SEMAINES = window.SEMAINES || [];
+window.SEMAINES.push({
   id: 'chili',
+  rappel: 'Qui sont les Morales ?',
+  titreHistoire: 'Chez les Morales',
+  fil: "L'histoire des Morales",
+  resumeFrise: "De l'élection d'Allende à aujourd'hui, en un coup d'œil.",
   titre: 'Chili : le pays laboratoire',
   sousTitre: "D'Allende aux Chicago Boys, une famille de Santiago dans la tourmente",
   famille: "Les Morales sont une famille inventée. Tout ce qui leur arrive est arrivé à de vrais Chiliens.",
@@ -216,9 +221,19 @@ window.SEMAINE = {
         { type: 'vf', q: "Le Chili vit toujours avec une Constitution adoptée sous Pinochet.", vrai: true, expl: "Vrai. Elle a été réformée plusieurs fois, mais les deux projets pour la remplacer ont été rejetés par référendum en 2022 et 2023." }
       ]
     }
-  ],
-  curiosite: [
-    { type: 'choix', q: "Devine : le Chili est le premier producteur mondial de…", options: ["Café", "Cuivre", "Pétrole"], bonne: 1, expl: "Le cuivre ! Tu vas voir cette semaine à quel point ce métal a pesé sur l'histoire du pays.", curiosite: true },
-    { type: 'choix', q: "Devine : quel pays a été le tout premier à appliquer les idées néolibérales à l'échelle d'un pays entier ?", options: ["Le Royaume-Uni de Thatcher", "Les États-Unis de Reagan", "Le Chili"], bonne: 2, expl: "Le Chili, dès 1975, avant Thatcher et Reagan. C'est la suite de l'histoire.", curiosite: true }
   ]
-};
+});
+
+// Devinettes : proposées quand il n'y a pas de quiz (le quiz arrive tous les 3 épisodes)
+(function (w) {
+  var D = [
+    { type: 'choix', q: "Devine : le Chili est le premier producteur mondial de…", options: ["Café", "Cuivre", "Pétrole"], bonne: 1, expl: "Le cuivre ! Un quart du cuivre du monde sort du Chili. Tu vas voir à quel point ce métal a pesé sur l'histoire du pays." },
+    { type: 'choix', q: "Devine : comment s'appelle le palais présidentiel du Chili ?", options: ["La Casa Rosada", "La Moneda", "Los Pinos"], bonne: 1, expl: "La Moneda, « la Monnaie » : c'était l'atelier où l'on frappait les pièces, avant de devenir le palais du président. La Casa Rosada, c'est l'Argentine, et Los Pinos, le Mexique." },
+    { type: 'choix', q: "Devine : quel chanteur chilien, très populaire, a été tué dans un stade de Santiago juste après le coup d'État ?", options: ["Víctor Jara", "Pablo Neruda", "Violeta Parra"], bonne: 0, expl: "Víctor Jara, chanteur et guitariste, symbole de la gauche. Le stade où il a été tué porte aujourd'hui son nom. Neruda, le poète, est mort douze jours après le coup ; Violeta Parra était morte en 1967." },
+    { type: 'vf', q: "Vrai ou faux : le « prix Nobel d'économie » a été voulu par Alfred Nobel lui-même.", vrai: false, expl: "Faux. Alfred Nobel n'avait prévu que la physique, la chimie, la médecine, la littérature et la paix. Le prix d'économie a été créé en 1968 par la banque centrale de Suède, en son honneur." },
+    { type: 'choix', q: "Devine : en France, ta retraite est payée surtout par…", options: ["L'argent que tu as mis de côté toi-même", "Les cotisations des gens qui travaillent aujourd'hui", "Les impôts sur les entreprises"], bonne: 1, expl: "Par les gens qui travaillent en ce moment : c'est la « répartition ». Le Chili de Pinochet a fait l'inverse, chacun sa tirelire. C'est l'épisode suivant." },
+    { type: 'choix', q: "Devine : en 1988, qu'est-ce qui a fait perdre le pouvoir à Pinochet ?", options: ["Une guérilla dans les montagnes", "Un arc-en-ciel et une chanson de pub", "Une invasion étrangère"], bonne: 1, expl: "Une campagne télé pleine de couleurs et d'humour, avec un arc-en-ciel et un refrain joyeux, pour un référendum. Tu la verras dans le dernier épisode." },
+    { type: 'choix', q: "Devine : quel poète chilien a reçu le prix Nobel de littérature en 1971 ?", options: ["Jorge Luis Borges", "Gabriela Mistral", "Pablo Neruda"], bonne: 2, expl: "Pablo Neruda, ami d'Allende. Gabriela Mistral, Chilienne elle aussi, l'avait eu avant lui, en 1945 : la première de toute l'Amérique latine. Borges, argentin, ne l'a jamais eu." }
+  ];
+  w.jours.forEach(function (j, i) { if (!j.devinette) j.devinette = D[i]; });
+})(window.SEMAINES[window.SEMAINES.length - 1]);
