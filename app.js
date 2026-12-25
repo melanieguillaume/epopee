@@ -188,6 +188,33 @@
     return n;
   }
 
+  // ---------- signal pour Axel ----------
+  // le lien privé est collé dans Réglages et reste dans le localStorage : ne jamais l'écrire ici
+  var AXEL_DEBUT = 'https://in.kinusercontent.com/';
+  var axelEnCours = false;
+  function lienAxelValide(l) { var i = l.indexOf('#'); return l.indexOf(AXEL_DEBUT) === 0 && i > 0 && i < l.length - 1 && !/\s/.test(l); }
+  function prevenirAxel(signal) {
+    if (!st.axel) return;
+    st.axelFile = (st.axelFile || []).concat([signal]);
+    save();
+    viderFileAxel();
+  }
+  // envoie les signaux en attente un par un ; sans réseau, ils restent là jusqu'à la prochaine ouverture
+  function viderFileAxel() {
+    if (axelEnCours || !st.axel || !(st.axelFile || []).length) return;
+    var lien = st.axel, i = lien.indexOf('#'), signal = st.axelFile[0];
+    axelEnCours = true;
+    // no-cors : la réponse est illisible, on sait seulement si le réseau a répondu
+    new Promise(function (ok) {
+      ok(fetch(lien.slice(0, i), { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ code: lien.slice(i + 1) }, signal)) }));
+    }).then(function () {
+      axelEnCours = false;
+      st.axelFile = (st.axelFile || []).filter(function (x) { return x !== signal; });
+      save();
+      viderFileAxel();
+    }).catch(function () { axelEnCours = false; });
+  }
+
   // ---------- écrans ----------
   var vue = { ecran: 'accueil', jour: null };
   function go(ecran, extra) { vue = Object.assign({ ecran: ecran }, extra || {}); render(); window.scrollTo(0, 0); }
@@ -317,6 +344,7 @@
     app.querySelector('#finir').addEventListener('click', function () {
       var nouveau = !jourFait(d);
       if (nouveau) { st.faits.push(E.id); st.done[today()] = E.id; planifierJour(d); save(); }
+      if (nouveau) prevenirAxel({ theme: S.id, themeTitle: S.titre, day: E.k + 1, title: J.titre, keep: J.retenir, cards: J.cartes.map(function (c) { return c.texte; }) });
       if (!nouveau) return go('accueil');
       var dus = questionsDuSoir();
       if (dus.length || devinetteDispo(d)) go('quiz', { suite: true, curioIdx: d }); else go('fin');
@@ -434,16 +462,33 @@
     bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="Réglages"><h2 class="h-display" style="font-size:24px">Réglages</h2>' +
       '<label class="field">Ton prénom (gardé seulement sur ce téléphone)<input id="nom" type="text" autocomplete="given-name" value="' + esc(st.nom || '') + '"></label>' +
       '<div class="field">Apparence<div class="seg" role="group" aria-label="Apparence"><button type="button" data-m="auto">Auto</button><button type="button" data-m="jour">Jour</button><button type="button" data-m="nuit">Nuit</button></div><span class="muted" style="font-weight:400;font-size:13px">En auto, le mode nuit s\'allume de 20 h à 6 h.</span></div>' +
+      '<label class="field">Lien Axel (gardé seulement sur ce téléphone)<input id="axel" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="axel-aide" value="' + esc(st.axel || '') + '"><span class="muted" id="axel-aide" role="status" style="font-weight:400;font-size:13px">Axel est prévenu quand tu finis une histoire. Laisse vide pour couper l\'envoi.</span></label>' +
       '<button type="button" class="pill-cta alt" id="ok">C\'est bon<span class="dot">' + ICO.check + '</span></button></div>';
     document.body.appendChild(bg);
     function maj() { bg.querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === (st.mode || 'auto')); }); }
     maj();
     bg.querySelectorAll('[data-m]').forEach(function (b) { b.addEventListener('click', function () { st.mode = b.getAttribute('data-m'); save(); appliquerTheme(); maj(); }); });
-    function fermer() { st.nom = bg.querySelector('#nom').value.trim().slice(0, 30); save(); bg.remove(); render(); }
+    function fermer() {
+      var lien = bg.querySelector('#axel').value.trim(), avant = st.axel || '';
+      if (lien && lien !== avant && !lienAxelValide(lien)) {
+        var aide = bg.querySelector('#axel-aide');
+        aide.textContent = 'Ce lien ne marche pas. Il doit commencer par ' + AXEL_DEBUT + ' et contenir un # suivi du code.';
+        aide.className = ''; aide.style.color = 'var(--ink)';
+        bg.querySelector('#axel').focus();
+        return;
+      }
+      st.nom = bg.querySelector('#nom').value.trim().slice(0, 30);
+      if (lien) st.axel = lien; else { delete st.axel; delete st.axelFile; }
+      save(); bg.remove(); render();
+      if (lien && lien !== avant) prevenirAxel({ test: true });
+    }
     bg.querySelector('#ok').addEventListener('click', fermer);
     bg.addEventListener('click', function (e) { if (e.target === bg) fermer(); });
   }
 
   render();
+  viderFileAxel();
+  // sur téléphone, rouvrir l'app la fait souvent juste revenir au premier plan
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') viderFileAxel(); });
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
 })();
