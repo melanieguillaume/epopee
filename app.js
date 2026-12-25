@@ -205,8 +205,9 @@
     var lien = st.axel, i = lien.indexOf('#'), signal = st.axelFile[0];
     axelEnCours = true;
     // no-cors : la réponse est illisible, on sait seulement si le réseau a répondu
+    // no-referrer : retire l'en-tête Referer ; Chrome envoie quand même Origin (l'adresse du site), testé le 25/12
     new Promise(function (ok) {
-      ok(fetch(lien.slice(0, i), { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ code: lien.slice(i + 1) }, signal)) }));
+      ok(fetch(lien.slice(0, i), { method: 'POST', mode: 'no-cors', keepalive: true, referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ code: lien.slice(i + 1) }, signal)) }));
     }).then(function () {
       axelEnCours = false;
       st.axelFile = (st.axelFile || []).filter(function (x) { return x !== signal; });
