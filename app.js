@@ -137,6 +137,23 @@
       (p.moustache ? '<path d="M21.5 30.5c2-1.5 3.5-1.5 4.5-.5 1-1 2.5-1 4.5.5-2 .8-7 .8-9 0z" fill="' + p.cheveux + '"/>' : '<path d="M22.5 30c2 1.6 5 1.6 7 0" stroke="#7A3B2E" stroke-width="1.4" fill="none" stroke-linecap="round"/>') +
       '</svg>';
   }
+  // frise de fin : tous les événements de la semaine dans l'ordre chronologique
+  var MOIS = { janvier: 1, 'février': 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, 'janv.': 1, 'févr.': 2, 'sept.': 9, 'oct.': 10, 'nov.': 11, 'déc.': 12, hiver: 1, printemps: 4, 'été': 7, automne: 10 };
+  function cleDate(txt, avant) {
+    var t = txt.toLowerCase(), an = t.match(/(\d{4})/), cle = avant.slice();
+    if (/aujourd/.test(t)) return [9999, 0, 0, 0];
+    if (an) { cle = [+an[1], 0, 0, 0]; if (/années/.test(t)) cle[1] = 6; }
+    Object.keys(MOIS).forEach(function (m) { if (new RegExp('(^|[^a-zéû])' + m.replace('.', '\\.') + '([^a-zéû.]|$)').test(t)) cle[1] = MOIS[m]; });
+    var j = t.match(/(?:^|\s)(\d{1,2})(?:er)?\s+[a-zéû]/); if (j && !an || (j && +j[1] <= 31 && t.indexOf(j[1]) < t.indexOf(an[1]))) cle[2] = +j[1];
+    var h = t.match(/(\d{1,2})\s*h/); cle[3] = h ? +h[1] : (/aube/.test(t) ? 6 : 0);
+    return cle;
+  }
+  function friseChrono(w) {
+    var tout = [], i = 0;
+    w.jours.forEach(function (jj, k) { var prec = [0, 0, 0, 0]; jj.frise.forEach(function (f) { prec = cleDate(f.date, prec); tout.push({ k: k, date: f.date, texte: f.texte, cle: prec, i: i++ }); }); });
+    tout.sort(function (a, b) { for (var n = 0; n < 4; n++) { if (a.cle[n] !== b.cle[n]) return a.cle[n] - b.cle[n]; } return a.i - b.i; });
+    return tout;
+  }
   function perso(id) { return (S.personnages || []).filter(function (p) { return p.id === id; })[0]; }
   function trouverEp(id) { for (var g = 0; g < EP.length; g++) { if (EP[g].id === id) return g; } return -1; }
   function visuel(key) {
@@ -292,7 +309,7 @@
     var friseSemaine = '';
     if (E.k === S.jours.length - 1 && !S.special) {
       friseSemaine = '<section style="display:flex;flex-direction:column;gap:14px"><h2 class="h-display section-title">Toute la semaine</h2><p class="muted" style="margin:0;font-size:14px">' + esc(S.resumeFrise || 'Toute l\'histoire, en un coup d\'œil.') + '</p><ol class="frise">' +
-        S.jours.map(function (jj, k) { return jj.frise.map(function (f, n) { return '<li><span class="pt"></span><div>' + (n === 0 ? '<small class="ep">Épisode ' + (k + 1) + ' · ' + esc(jj.titre) + '</small>' : '') + '<b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join(''); }).join('') + '</ol></section>';
+        friseChrono(S).map(function (f) { return '<li><span class="pt"></span><div><small class="ep">Épisode ' + (f.k + 1) + '</small><b>' + esc(f.date) + '</b><span>' + esc(f.texte) + '</span></div></li>'; }).join('') + '</ol></section>';
     }
     app.innerHTML =
       '<div class="row"><button type="button" class="icon-btn" data-back aria-label="Retour">' + ICO.back + '</button><div class="progress"><i style="width:15%"></i></div><span class="h-display" style="font-size:15px">Épisode ' + (E.k + 1) + '</span></div>' +
