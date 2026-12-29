@@ -142,9 +142,14 @@
   // frise de fin : tous les événements de la semaine dans l'ordre chronologique
   var MOIS = { janvier: 1, 'février': 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, 'janv.': 1, 'févr.': 2, 'sept.': 9, 'oct.': 10, 'nov.': 11, 'déc.': 12, hiver: 1, printemps: 4, 'été': 7, automne: 10 };
   function cleDate(txt, avant) {
-    var t = txt.toLowerCase(), an = t.match(/(\d{4})/), cle = avant.slice();
+    var t = txt.toLowerCase(), cle = avant.slice(), an = null, re = /\d+/g, m;
     if (/aujourd/.test(t)) return [9999, 0, 0, 0];
-    if (an) { cle = [+an[1], 0, 0, 0]; if (/années/.test(t)) cle[1] = 6; }
+    while ((m = re.exec(t))) {
+      var apres = t.slice(m.index + m[0].length), avantTxt = t.slice(0, m.index);
+      if (m[0].length > 4 || /^\s*(er\s+)?[a-zéû]/.test(apres) && !/^\s*av\.?\s*j/.test(apres) || /^\s*h/.test(apres) || /h\s*$/.test(avantTxt)) continue;
+      an = [m[0]]; an[1] = m[0]; break;
+    }
+    if (an) { cle = [+an[1] * (/av\.?\s*j|avant notre/.test(t) ? -1 : 1), 0, 0, 0]; if (/années/.test(t)) cle[1] = 6; }
     Object.keys(MOIS).forEach(function (m) { if (new RegExp('(^|[^a-zéû])' + m.replace('.', '\\.') + '([^a-zéû.]|$)').test(t)) cle[1] = MOIS[m]; });
     var j = t.match(/(?:^|\s)(\d{1,2})(?:er)?\s+[a-zéû]/); if (j && !an || (j && +j[1] <= 31 && t.indexOf(j[1]) < t.indexOf(an[1]))) cle[2] = +j[1];
     var h = t.match(/(\d{1,2})\s*h/); cle[3] = h ? +h[1] : (/aube/.test(t) ? 6 : 0);
