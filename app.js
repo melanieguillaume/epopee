@@ -12,6 +12,8 @@
   var TOUS_LES = 3, PAR_QUIZ = 5;
   var INTERVALLES = [1, 6, 9, 15, 24];
   var app = document.getElementById('app');
+  // une photo introuvable : on cache le cadre plutôt que d'afficher une image cassée
+  document.addEventListener('error', function (e) { var f = e.target && e.target.closest && e.target.closest('.portrait'); if (f) f.style.display = 'none'; }, true);
   var params = new URLSearchParams(location.search);
   // adresse du relais Cloudflare qui interroge Claude (vide = bouton caché)
   var RELAIS = 'https://epopee-relais.melanie-e97.workers.dev/';
