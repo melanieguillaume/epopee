@@ -258,7 +258,7 @@ window.SEMAINES.push({
         { type: 'vf', q: "Zheng Yi Sao est morte pendue, comme beaucoup de pirates célèbres.", vrai: false, expl: "Légende. Elle est morte à Canton en 1844, à 69 ans, libre." },
         { type: 'choix', q: "Pourquoi les chiffres de « 80 000 pirates » sont-ils discutés ?", options: ["Ils viennent de sources qui avaient intérêt à grossir la menace", "Les pirates ont été recomptés en 2020", "Il n'y avait en fait qu'un seul navire"], bonne: 0, expl: "Les autorités et les témoins avaient intérêt à exagérer. L'historienne Dian Murray retient plutôt 40 000 à 70 000." }
       ],
-      devinette: { type: 'choix', q: "Devine : quel animal vit en colonie avec une seule reine, comme les abeilles, alors que c'est un mammifère ?", options: ["Le castor", "Le rat-taupe nu", "La loutre"], bonne: 1, expl: "Le rat-taupe nu, rose, presque aveugle, et l'un des animaux les plus étranges du monde. C'est l'épisode spécial suivant." }
+      devinette: { type: 'vf', q: "Vrai ou faux : enfant, Jane Goodall est restée cachée des heures dans un poulailler, au point que sa famille a appelé la police.", vrai: true, expl: "Vrai. Elle voulait voir comment une poule pond un œuf. C'est le début de la semaine suivante, consacrée à sa vie." }
     }
   ]
 });
